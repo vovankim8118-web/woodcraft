@@ -41,14 +41,18 @@ if(TEX){var im=new Image();im.onload=function(){gl.bindTexture(3553,tx);gl.texIm
 var lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];DIMS.forEach(function(q){[q[0],q[1]].forEach(function(p){for(var k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}})});
 var shelf=hi[1]>2000;if(shelf){lo[0]=-140;hi[0]=50}
 var C=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2],TN=Math.tan(.2),cam,dim=false,VP,raf=0;
-function start(){cam={th:VIEW.th,ph:VIEW.ph,z:1}}start();
+function start(){cam={th:VIEW.th,ph:VIEW.ph,z:1,x:0,y:0}}start();
 function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]}function cr(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}function dt(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}function nm(a){var l=Math.sqrt(dt(a,a))||1;return [a[0]/l,a[1]/l,a[2]/l]}
 function mul(a,b){var r=[],i,j,k,s;for(i=0;i<4;i++)for(j=0;j<4;j++){s=0;for(k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];r[i*4+j]=s}return r}
 function view(as){var d=[Math.cos(cam.ph)*Math.sin(cam.th),Math.sin(cam.ph),Math.cos(cam.ph)*Math.cos(cam.th)],r=nm(cr([0,1,0],d)),up=cr(d,r),dist=0,q;
  /* distance at which the whole piece and its size lines fit */
  for(q=0;q<8;q++){var v=sub([q&1?hi[0]+120:lo[0]-120,q&2?hi[1]+90:lo[1]-90,q&4?hi[2]+120:lo[2]-120],C),z=dt(v,d);dist=Math.max(dist,z+Math.abs(dt(v,r))/(TN*as),z+Math.abs(dt(v,up))/TN)}
  dist*=cam.z*1.03;var e=[C[0]+d[0]*dist,C[1]+d[1]*dist,C[2]+d[2]*dist],n=Math.max(80,dist-4500),f=dist+9000,t=1/TN;
- return mul([t/as,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0],[r[0],up[0],d[0],0,r[1],up[1],d[1],0,r[2],up[2],d[2],0,-dt(r,e),-dt(up,e),-dt(d,e),1])}
+ return shift(mul([t/as,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0],[r[0],up[0],d[0],0,r[1],up[1],d[1],0,r[2],up[2],d[2],0,-dt(r,e),-dt(up,e),-dt(d,e),1]))}
+/* pan in screen units; the middle of the screen never leaves the outline of the piece */
+function shift(M){var q,i,w,X,Y,a=1e9,b=-1e9,c=1e9,d=-1e9;for(q=0;q<8;q++){var p=[q&1?(typeof COLUMN!=='undefined'&&COLUMN?COLUMN[0][0]:hi[0]):lo[0],q&2?hi[1]:lo[1],q&4?hi[2]:lo[2]];w=M[3]*p[0]+M[7]*p[1]+M[11]*p[2]+M[15];if(w<=0)continue;X=(M[0]*p[0]+M[4]*p[1]+M[8]*p[2]+M[12])/w;Y=(M[1]*p[0]+M[5]*p[1]+M[9]*p[2]+M[13])/w;a=Math.min(a,X);b=Math.max(b,X);c=Math.min(c,Y);d=Math.max(d,Y)}
+ var m=.2*(b-a),k=.2*(d-c);cam.x=Math.min(Math.max(cam.x||0,Math.min(0,m-b)),Math.max(0,-a-m));cam.y=Math.min(Math.max(cam.y||0,Math.min(0,k-d)),Math.max(0,-c-k));
+ for(i=0;i<4;i++){M[i*4]+=cam.x*M[i*4+3];M[i*4+1]+=cam.y*M[i*4+3]}return M}
 function pr(p,W,H){var x=VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12],y=VP[1]*p[0]+VP[5]*p[1]+VP[9]*p[2]+VP[13],w=VP[3]*p[0]+VP[7]*p[1]+VP[11]*p[2]+VP[15];return [(x/w+1)/2*W,(1-y/w)/2*H]}
 function render(){raf=0;var W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;var k=Math.max(2,Math.min(window.devicePixelRatio||1,3)),w=Math.round(W*k),h=Math.round(H*k);
  if(cv.width!==w||cv.height!==h){cv.width=ov.width=w;cv.height=ov.height=h}
@@ -68,17 +72,28 @@ function render(){raf=0;var W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
   x.fillStyle='#fff';x.strokeStyle='#c8730f';x.lineWidth=1;x.beginPath();x.rect(px-w_/2,py-9,w_,18);x.fill();x.stroke();x.fillStyle='#1d1a17';x.fillText(q[2],px,py+.5)})}
 function draw(){if(!raf)raf=requestAnimationFrame(render)}
 document.body.className='on';
-var pt={},pin=0;
+var pt={},tap=null,last=null;
 function ids(){return Object.keys(pt)}
-function down(id,x,y){pt[id]=[x,y];pin=0}
-function move(id,x,y){var o=pt[id];if(!o)return;var k=ids();if(k.length===1){cam.th-=(x-o[0])*.008;cam.ph=Math.min(1.35,Math.max(-.05,cam.ph+(y-o[1])*.006))}pt[id]=[x,y];
- if(k.length===2){var a_=pt[k[0]],b=pt[k[1]],d=Math.sqrt(Math.pow(a_[0]-b[0],2)+Math.pow(a_[1]-b[1],2));if(pin&&d)cam.z=Math.min(1.6,Math.max(.3,cam.z*pin/d));pin=d}draw()}
-function up(id){delete pt[id];pin=0}
-if(window.PointerEvent){cv.addEventListener('pointerdown',function(e){try{cv.setPointerCapture(e.pointerId)}catch(_){}down(e.pointerId,e.clientX,e.clientY)});
- cv.addEventListener('pointermove',function(e){move(e.pointerId,e.clientX,e.clientY)});['pointerup','pointercancel'].forEach(function(n){cv.addEventListener(n,function(e){up(e.pointerId)})})}
+function at(x,y){var r=cv.getBoundingClientRect();return [(x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2]}
+/* zoom so that the point under the fingers or the mouse stays where it is */
+function zoomAt(f,x,y){var z=Math.min(1.6,Math.max(.3,cam.z*f)),s=cam.z/z,q=at(x,y);cam.x=q[0]-(q[0]-(cam.x||0))*s;cam.y=q[1]-(q[1]-(cam.y||0))*s;cam.z=z}
+function slide(dx,dy){cam.x=(cam.x||0)+2*dx/cv.clientWidth;cam.y=(cam.y||0)-2*dy/cv.clientHeight}
+function two(){var k=ids(),a_=pt[k[0]],b=pt[k[1]];return [(a_[0]+b[0])/2,(a_[1]+b[1])/2,Math.sqrt(Math.pow(a_[0]-b[0],2)+Math.pow(a_[1]-b[1],2))]}
+function down(id,x,y,pan){pt[id]=[x,y,pan];tap=ids().length===1&&!pan?{x:x,y:y,t:Date.now()}:null}
+function move(id,x,y){var o=pt[id];if(!o)return;var k=ids(),m=k.length===2?two():null,dx=x-o[0],dy=y-o[1];
+ if(tap&&Math.abs(x-tap.x)+Math.abs(y-tap.y)>12)tap=null;
+ pt[id]=[x,y,o[2]];
+ if(k.length===1){if(o[2])slide(dx,dy);else{cam.th-=dx*.008;cam.ph=Math.min(1.35,Math.max(-.05,cam.ph+dy*.006))}}
+ else if(m){var n=two();slide(n[0]-m[0],n[1]-m[1]);if(m[2]&&n[2])zoomAt(m[2]/n[2],n[0],n[1])}
+ draw()}
+function up(id){if(!pt[id])return;delete pt[id];
+ if(tap&&!ids().length){var t=Date.now();if(t-tap.t<300){if(last&&t-last.t<400&&Math.abs(tap.x-last.x)+Math.abs(tap.y-last.y)<50){start();last=null;draw()}else last={x:tap.x,y:tap.y,t:t}}tap=null}}
+if(window.PointerEvent){cv.addEventListener('pointerdown',function(e){try{cv.setPointerCapture(e.pointerId)}catch(_){}down(e.pointerId,e.clientX,e.clientY,e.pointerType==='mouse'&&(e.button>0||e.shiftKey))});
+ cv.addEventListener('pointermove',function(e){move(e.pointerId,e.clientX,e.clientY)});['pointerup','pointercancel','lostpointercapture'].forEach(function(n){cv.addEventListener(n,function(e){up(e.pointerId)})})}
 else{var T=function(f){return function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];f(t.identifier,t.clientX,t.clientY)}}};
  cv.addEventListener('touchstart',T(down));cv.addEventListener('touchmove',T(move));cv.addEventListener('touchend',T(up));cv.addEventListener('touchcancel',T(up))}
-cv.addEventListener('wheel',function(e){e.preventDefault();cam.z=Math.min(1.6,Math.max(.3,cam.z*Math.exp(e.deltaY*.001)));draw()},{passive:false});
+cv.addEventListener('contextmenu',function(e){e.preventDefault()});
+cv.addEventListener('wheel',function(e){e.preventDefault();zoomAt(Math.exp(e.deltaY*.001),e.clientX,e.clientY);draw()},{passive:false});
 $('bd').onclick=function(){dim=!dim;this.className=dim?'on':'';draw()};
 $('bo').onclick=function(){want=want?0:1;this.className=want?'on':'';var from=pos,t0=null;
  function step(t){if(t0===null)t0=t;var k=Math.min(1,(t-t0)/700);pos=from+(want-from)*k*k*(3-2*k);render();if(k<1)anim=requestAnimationFrame(step)}
