@@ -106,9 +106,10 @@ cv.addEventListener('contextmenu',function(e){e.preventDefault()});
 cv.addEventListener('wheel',function(e){e.preventDefault();zoomAt(Math.exp(e.deltaY*.001),e.clientX,e.clientY);draw()},{passive:false});
 if(!OPEN)$('bo').style.display='none';
 function sync(){var v=G.slice(1),all=v.every(function(x){return x>.99});pos=Math.min.apply(null,v);want=all?1:0;var B=$('bo');B.className=want?'on':'';B.textContent=want?'Закрыть всё':'Открыть всё'}
-function go(i,to){var from=G[i],t0=null;if(GA[i])cancelAnimationFrame(GA[i]);G.t=G.t||[];G.t[i]=to;
- function step(t){if(t0===null)t0=t;var k=Math.min(1,(t-t0)/700);G[i]=from+(to-from)*k*k*(3-2*k);sync();render();if(typeof hint==='function')hint();if(k<1)GA[i]=requestAnimationFrame(step)}
- GA[i]=requestAnimationFrame(step)}
+var AN={},raf2=0;
+function tick(t){var busy=false;for(var i in AN){var o=AN[i];if(o.t0===null)o.t0=t;var k=Math.min(1,(t-o.t0)/700);G[i]=o.from+(o.to-o.from)*k*k*(3-2*k);if(k<1)busy=true;else delete AN[i]}
+ sync();render();if(typeof hint==='function')hint();raf2=busy?requestAnimationFrame(tick):0}
+function go(i,to){AN[i]={from:G[i],to:to,t0:null};if(!raf2)raf2=requestAnimationFrame(tick)}
 /* что под пальцем: ближайшая грань с учётом открытых дверей и ящиков */
 function pick(x,y){var q=at(x,y),first=0,best=1e9,hit=0;
  META.forEach(function(m){var n=m[2],g=m[1],mv=MOVES[g];if(m[3]===4){var c=1,s=0,tz=0;if(mv){if(mv[0]==='r'){c=Math.cos(mv[3]*G[g]);s=Math.sin(mv[3]*G[g])}else tz=mv[1]*G[g]}
@@ -118,8 +119,8 @@ function pick(x,y){var q=at(x,y),first=0,best=1e9,hit=0;
      var u=((B[1]-D[1])*(q[0]-D[0])+(D[0]-B[0])*(q[1]-D[1]))/den,v=((D[1]-A[1])*(q[0]-D[0])+(A[0]-D[0])*(q[1]-D[1]))/den,r=1-u-v;if(u<0||v<0||r<0)continue;
      var z=u*A[2]+v*B[2]+r*D[2];if(z<best){best=z;hit=g}}}
   first+=n});return hit}
-function touch(x,y){if(!OPEN||glass)return;var g=pick(x,y);if(g){var now=G.t&&G.t[g]!==undefined?G.t[g]:G[g];go(g,now>.5?0:1)}}
-$('bo').onclick=function(){var to=want?0:1;want=to;for(var i=1;i<G.length;i++)go(i,to)};
+function touch(x,y){if(!OPEN||glass)return;var g=pick(x,y);if(g){var now=AN[g]?AN[g].to:G[g];go(g,now>.5?0:1)}}
+$('bo').onclick=function(){var to=want?0:1;for(var i=1;i<G.length;i++)go(i,to);sync()};
 $('bt').onclick=function(){glass=!glass;this.className=glass?'on':'';draw()};
 var mode='w';
 function hint(){var on=dim&&(mode==='w'||mode==='h')&&OPEN&&!want&&!glass;$('hint').style.display=on?'block':'none'}
